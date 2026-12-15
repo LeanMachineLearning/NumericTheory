@@ -21,6 +21,8 @@ is `Matrix.mul`.
   the array of the product of their matrices.
 * `Numeric.NDArray.getElem_matmulCore_eq_sum`: the entries of a product of stacks of matrices are
   sums of products.
+* `Numeric.NDArray.getElem_tensordotCore_eq_sum`: the entries of `tensordot` are sums over the
+  contracted multi-indices.
 -/
 
 @[expose] public section
@@ -88,6 +90,20 @@ theorem toMatrix_matmul [Semiring α] (a b : NDArray α) {p n q : Nat} (ha : a.s
   have h := matmul_eq_ofMatrix a b ha hb
   ext i l
   rw [toMatrix_apply, getElem_of_eq h, getElem_ofMatrix]
+
+/-- The entries of `tensordot` are sums over the contracted multi-indices `k` of
+`a[i ++ k] * b[k ++ j]`. -/
+theorem getElem_tensordotCore_eq_sum [Semiring α] (a b : NDArray α) (n : Nat)
+    (h : a.shape.drop (a.ndim - n) = b.shape.take n) {i j : List Nat}
+    (hi : InBounds i (tdFree1 a n)) (hj : InBounds j (tdFree2 b n))
+    (hij : InBounds (i ++ j) (tensordotCore a b n h).shape) :
+    (tensordotCore a b n h)[i ++ j] =
+      ∑ k : Index (tdContracted b n),
+        a[i ++ k.val]'(by rw [tdShape_left a b n h]; exact inBounds_append hi k.property) *
+          b[k.val ++ j]'(by rw [tdShape_right b n]; exact inBounds_append k.property hj) := by
+  rw [getElem_tensordotCore a b n h hi hj hij, Fin.foldl_add_eq_sum]
+  refine Fintype.sum_equiv (indexEquiv (tdContracted b n)).symm _ _ fun t => ?_
+  rfl
 
 end NDArray
 
