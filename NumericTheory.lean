@@ -1,4 +1,13 @@
-import Numeric
+/-
+Copyright (c) 2026 Remy Degenne. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Remy Degenne
+-/
+module
+
+public import NumericTheory.Basic
+public import NumericTheory.Sum
+public import NumericTheory.Matmul
 
 /-!
 # NumericTheory
