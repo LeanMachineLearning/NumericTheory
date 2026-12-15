@@ -48,13 +48,16 @@ theorem getElem_matmulCore_eq_sum [Semiring α] (a b : NDArray α) (A B batch : 
     (hbatch : broadcastShapes A B = some batch) (J : List Nat)
     (hJ : InBounds J (matmulCore a b A B batch p n q ha hb hbatch).shape) :
     (matmulCore a b A B batch p n q ha hb hbatch)[J] =
-      ∑ k : Fin n, a[matmulLeftIndex A batch J k]'(ha ▸ inBounds_matmulLeftIndex hbatch hJ k.isLt) *
-        b[matmulRightIndex B batch J k]'(hb ▸ inBounds_matmulRightIndex hbatch hJ k.isLt) := by
+      ∑ k : Fin n, a[matmulLeftIndex A batch J k]'(ha ▸ inBounds_matmulLeftIndex hbatch
+          (show InBounds J (batch ++ [p, q]) by simpa using hJ) k.isLt) *
+        b[matmulRightIndex B batch J k]'(hb ▸ inBounds_matmulRightIndex hbatch
+          (show InBounds J (batch ++ [p, q]) by simpa using hJ) k.isLt) := by
   rw [getElem_matmulCore, Fin.foldl_add_eq_sum]
 
 theorem shape_matmulCore_matrix [Add α] [Mul α] [Zero α] (a b : NDArray α) {p n q : Nat}
     (ha : a.shape = [p, n]) (hb : b.shape = [n, q]) :
-    (matmulCore a b [] [] [] p n q ha hb (broadcastShapes_self [])).shape = [p, q] := rfl
+    (matmulCore a b [] [] [] p n q ha hb (broadcastShapes_self [])).shape = [p, q] := by
+  rw [shape_matmulCore, List.nil_append]
 
 /-- The product of two matrices is `Matrix.mul`. -/
 theorem toMatrix_matmulCore [Semiring α] (a b : NDArray α) {p n q : Nat} (ha : a.shape = [p, n])
@@ -76,8 +79,7 @@ theorem matmul?_eq_ofMatrix [Semiring α] (a b : NDArray α) {p n q : Nat} (ha :
 matrices. -/
 theorem matmul_eq_ofMatrix [Semiring α] (a b : NDArray α) {p n q : Nat} (ha : a.shape = [p, n])
     (hb : b.shape = [n, q]) : a.matmul b = ofMatrix (a.toMatrix ha * b.toMatrix hb) := by
-  unfold matmul
-  rw [matmul?_eq_ofMatrix a b ha hb]
+  exact matmul_eq_of_matmul? (matmul?_eq_ofMatrix a b ha hb)
 
 theorem shape_matmul_matrix [Semiring α] (a b : NDArray α) {p n q : Nat} (ha : a.shape = [p, n])
     (hb : b.shape = [n, q]) : (a.matmul b).shape = [p, q] := by

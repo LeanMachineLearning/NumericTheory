@@ -169,13 +169,14 @@ def matrixEquiv (m n : Nat) : {a : NDArray α // a.shape = [m, n]} ≃ Matrix (F
 
 theorem shape_transpose_matrix (a : NDArray α) {m n : Nat} (h : a.shape = [m, n]) :
     a.transpose.shape = [n, m] := by
-  simp [transpose, permuteShape, ndim, h, List.range_succ]
+  simp [transpose_eq, permuteShape, ndim, h, List.range_succ]
 
 /-- `NDArray.transpose` is `Matrix.transpose`. -/
 theorem toMatrix_transpose (a : NDArray α) {m n : Nat} (h : a.shape = [m, n]) :
     a.transpose.toMatrix (shape_transpose_matrix a h) = (a.toMatrix h).transpose := by
   ext i j
-  simp only [toMatrix_apply, Matrix.transpose_apply, transpose, getElem_permuteDims]
+  simp only [toMatrix_apply, Matrix.transpose_apply]
+  rw [getElem_of_eq (transpose_eq a), getElem_permuteDims]
   exact getElem_congr (by simp [permuteSource, ndim, h, List.range_succ, List.idxOf_cons]) _
 
 end NDArray
