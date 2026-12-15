@@ -75,23 +75,37 @@ theorem sum_eq [AddCommMonoid α] (a : NDArray α) : a.sum = scalar (∑ i, a.to
 theorem prod_eq [CommMonoid α] (a : NDArray α) : a.prod = scalar (∏ i, a.toFun i) := by
   rw [prod, reduceAxes_none, foldl_mul_eq_prod]
 
-/-- The entry of a sum along some axes is the sum of the fiber. -/
+/-- A sum over the valid multi-indices of the shape of `x`, reindexed by a shape equal to it. -/
+theorem sum_toFun_eq [AddCommMonoid α] (x : NDArray α) {s : Shape} (hs : x.shape = s) :
+    ∑ i, x.toFun i = ∑ i : Index s, x[i.val]'(hs ▸ i.property) := by
+  obtain ⟨xs, xb, hx⟩ := x
+  simp only at hs
+  subst hs
+  rfl
+
+/-- The entry of a sum along some axes is the sum of the entries of its fiber: the entries of `a`
+whose kept coordinates are those of `j`. -/
 theorem getElem_reduce_foldl_add [AddCommMonoid α] (a : NDArray α) (m : List Bool)
     (hm : m.length = a.ndim) (keepdims : Bool) (j : List Nat)
     (hj : InBounds j (a.reduce (·.foldl (· + ·) 0) m hm keepdims).shape) :
     (a.reduce (·.foldl (· + ·) 0) m hm keepdims)[j] =
-      ∑ k : Index (reducedShape m a.shape), (a.fiber m hm (reduceKept m keepdims j)
-        (inBounds_reduceKept (by rwa [shape_reduce] at hj))).toFun k := by
-  rw [getElem_reduce, foldl_add_eq_sum]
-  rfl
+      ∑ k : Index (reducedShape m a.shape),
+        a[interleave m (reduceKept m keepdims j) k.val]'(inBounds_interleave hm
+          (inBounds_reduceKept (by rwa [shape_reduce] at hj)) k.property) := by
+  rw [getElem_reduce, foldl_add_eq_sum, sum_toFun_eq _ (shape_fiber ..)]
+  congr 1
+  funext k
+  rw [getElem_fiber]
 
-/-- The entries of `a.sum axis keepdims` are the sums of the fibers. -/
+/-- The entries of `a.sum axis keepdims` are the sums of the entries of the fibers. -/
 theorem getElem_sum [AddCommMonoid α] (a : NDArray α) {axis : Option (List Int)} {m : List Bool}
     (h : axisMask a.ndim axis = some m) (keepdims : Bool) (j : List Nat)
     (hj : InBounds j (a.sum axis keepdims).shape) :
     (a.sum axis keepdims)[j] =
-      ∑ k : Index (reducedShape m a.shape), (a.fiber m (length_axisMask h) (reduceKept m keepdims j)
-        (inBounds_reduceKept (by rwa [sum, reduceAxes_eq _ a h, shape_reduce] at hj))).toFun k := by
+      ∑ k : Index (reducedShape m a.shape),
+        a[interleave m (reduceKept m keepdims j) k.val]'(inBounds_interleave (length_axisMask h)
+          (inBounds_reduceKept (by rwa [sum, reduceAxes_eq _ a h, shape_reduce] at hj))
+          k.property) := by
   rw [getElem_of_eq (by rw [sum, reduceAxes_eq _ a h]), getElem_reduce_foldl_add]
 
 end NDArray
