@@ -69,11 +69,11 @@ theorem foldl_mul_eq_prod [CommMonoid α] (a : NDArray α) :
 
 /-- The sum of all entries. -/
 theorem sum_eq [AddCommMonoid α] (a : NDArray α) : a.sum = scalar (∑ i, a.toFun i) := by
-  rw [sum, reduceAxes_none, foldl_add_eq_sum]
+  rw [sum_eq_reduceAxes, reduceAxes_none, foldl_add_eq_sum]
 
 /-- The product of all entries. -/
 theorem prod_eq [CommMonoid α] (a : NDArray α) : a.prod = scalar (∏ i, a.toFun i) := by
-  rw [prod, reduceAxes_none, foldl_mul_eq_prod]
+  rw [prod_eq_reduceAxes, reduceAxes_none, foldl_mul_eq_prod]
 
 /-- A sum over the valid multi-indices of the shape of `x`, reindexed by a shape equal to it. -/
 theorem sum_toFun_eq [AddCommMonoid α] (x : NDArray α) {s : Shape} (hs : x.shape = s) :
@@ -104,9 +104,10 @@ theorem getElem_sum [AddCommMonoid α] (a : NDArray α) {axis : Option (List Int
     (a.sum axis keepdims)[j] =
       ∑ k : Index (reducedShape m a.shape),
         a[interleave m (reduceKept m keepdims j) k.val]'(inBounds_interleave (length_axisMask h)
-          (inBounds_reduceKept (by rwa [sum, reduceAxes_eq _ a h, shape_reduce] at hj))
+          (inBounds_reduceKept (by
+            rwa [sum_eq_reduceAxes, reduceAxes_eq _ a h, shape_reduce] at hj))
           k.property) := by
-  rw [getElem_of_eq (by rw [sum, reduceAxes_eq _ a h]), getElem_reduce_foldl_add]
+  rw [getElem_of_eq (by rw [sum_eq_reduceAxes, reduceAxes_eq _ a h]), getElem_reduce_foldl_add]
 
 end NDArray
 
