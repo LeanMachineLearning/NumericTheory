@@ -155,26 +155,27 @@ theorem dot?_eq_matmul?_matrix_vector [Add α] [Mul α] [Zero α] (a b : NDArray
 /-- On a vector and a matrix, `dot?` is `matmul?`, for any entries. -/
 theorem dot?_eq_matmul?_vector_matrix [Add α] [Mul α] [Zero α] (a b : NDArray α) {n q : Nat}
     (ha : a.shape = [n]) (hb : b.shape = [n, q]) : a.dot? b = a.matmul? b := by
-  obtain ⟨sa, ba, hsa⟩ := a
-  obtain ⟨sb, bb, hsb⟩ := b
-  dsimp only at ha hb
-  subst ha hb
+  have ha0 : a.ndim ≠ 0 := by simp [ndim, ha]
+  have hb0 : b.ndim ≠ 0 := by simp [ndim, hb]
   obtain ⟨c, hc⟩ := Option.isSome_iff_exists.1
-    ((isSome_dot?_iff ⟨[n], ba, hsa⟩ ⟨[n, q], bb, hsb⟩).2 (Or.inr (Or.inr rfl)))
+    ((isSome_dot?_iff a b).2 (Or.inr (Or.inr (by simp [ndim, ha, hb]))))
   obtain ⟨d, hd⟩ := Option.isSome_iff_exists.1
-    ((isSome_matmul?_vector_left_iff (B := []) (a := ⟨[n], ba, hsa⟩) (b := ⟨[n, q], bb, hsb⟩)
-      rfl rfl).2 rfl)
-  have hs : c.shape = [q] := shape_dot? hc (by simp [ndim]) (by simp [ndim])
-  have hs' : d.shape = [q] := shape_matmul?_vector_left (B := []) hd rfl rfl
+    ((isSome_matmul?_vector_left_iff (B := []) ha hb).2 rfl)
+  have hs : c.shape = [q] := by rw [shape_dot? hc ha0 hb0]; simp [ndim, ha, hb]
+  have hs' : d.shape = [q] := shape_matmul?_vector_left (B := []) hd ha hb
   rw [hc, hd, Option.some_inj]
   refine NDArray.ext (hs.trans hs'.symm) fun J h1 h2 => ?_
   obtain ⟨l, rfl⟩ := exists_eq_singleton_of_inBounds (hs ▸ h1)
   rw [getElem_congr (List.nil_append [l]).symm h1,
-    getElem_dot? hc (by simp [ndim]) (by simp [ndim]) (i := []) (j := [l]) trivial
-      ⟨(hs ▸ h1).1, trivial⟩,
+    getElem_dot? hc ha0 hb0 (i := []) (j := [l]) (by simp [ha])
+      (by simpa [ndim, hb] using (hs ▸ h1 : InBounds [l] [q])),
     getElem_congr (List.nil_append [l]).symm h2,
-    getElem_matmul?_vector_left (B := []) (J := []) hd rfl rfl]
-  rfl
+    getElem_matmul?_vector_left (B := []) (J := []) hd ha hb,
+    Fin.foldl_congr (k := n) (by simp [ndim, ha])]
+  congr 1
+  funext acc k
+  congr 2
+  exact getElem_congr (by simp [ndim, hb]; rfl) _
 
 /-- On two matrices, `dot?` is `matmul?`, for any entries. -/
 theorem dot?_eq_matmul?_matrix [Add α] [Mul α] [Zero α] (a b : NDArray α) {p n q : Nat}
@@ -295,35 +296,33 @@ theorem vdot?_vector_star [AddCommMonoid α] [Mul α] [Conjugate α] [Star α] (
 theorem dot?_matrix_vector [NonUnitalNonAssocSemiring α] (a b : NDArray α) {p n : Nat}
     (ha : a.shape = [p, n]) (hb : b.shape = [n]) :
     a.dot? b = some (ofVec (a.toMatrix ha *ᵥ b.toVec hb)) := by
-  obtain ⟨sa, ba, hsa⟩ := a
-  obtain ⟨sb, bb, hsb⟩ := b
-  dsimp only at ha hb
-  subst ha hb
+  have ha0 : a.ndim ≠ 0 := by simp [ndim, ha]
   obtain ⟨c, hc⟩ := Option.isSome_iff_exists.1
-    ((isSome_dot?_iff ⟨[p, n], ba, hsa⟩ ⟨[n], bb, hsb⟩).2 (Or.inr (Or.inr rfl)))
-  have hs : c.shape = [p] := shape_dot?_vector_right hc (by simp [ndim]) rfl
+    ((isSome_dot?_iff a b).2 (Or.inr (Or.inr (by simp [ndim, ha, hb]))))
+  have hs : c.shape = [p] := by rw [shape_dot?_vector_right hc ha0 hb, ha]; rfl
   rw [hc, Option.some_inj, eq_ofVec_iff hs]
   funext i
-  rw [toVec_apply, getElem_dot?_vector_right hc (by simp [ndim]) rfl, Fin.foldl_add_eq_sum]
+  rw [toVec_apply, getElem_dot?_vector_right hc ha0 hb, Fin.foldl_add_eq_sum]
   rfl
 
 /-- `dot?` of a vector and a matrix is `Matrix.vecMul`. -/
 theorem dot?_vector_matrix [NonUnitalNonAssocSemiring α] (a b : NDArray α) {n q : Nat}
     (ha : a.shape = [n]) (hb : b.shape = [n, q]) :
     a.dot? b = some (ofVec (a.toVec ha ᵥ* b.toMatrix hb)) := by
-  obtain ⟨sa, ba, hsa⟩ := a
-  obtain ⟨sb, bb, hsb⟩ := b
-  dsimp only at ha hb
-  subst ha hb
+  have ha0 : a.ndim ≠ 0 := by simp [ndim, ha]
+  have hb0 : b.ndim ≠ 0 := by simp [ndim, hb]
   obtain ⟨c, hc⟩ := Option.isSome_iff_exists.1
-    ((isSome_dot?_iff ⟨[n], ba, hsa⟩ ⟨[n, q], bb, hsb⟩).2 (Or.inr (Or.inr rfl)))
-  have hs : c.shape = [q] := shape_dot? hc (by simp [ndim]) (by simp [ndim])
+    ((isSome_dot?_iff a b).2 (Or.inr (Or.inr (by simp [ndim, ha, hb]))))
+  have hs : c.shape = [q] := by rw [shape_dot? hc ha0 hb0]; simp [ndim, ha, hb]
   rw [hc, Option.some_inj, eq_ofVec_iff hs]
   funext l
   rw [toVec_apply, getElem_congr (List.nil_append [l.val]).symm,
-    getElem_dot? hc (by simp [ndim]) (by simp [ndim]) (i := []) (j := [l.val]) trivial
-      ⟨l.isLt, trivial⟩, Fin.foldl_add_eq_sum]
-  rfl
+    getElem_dot? hc ha0 hb0 (i := []) (j := [l.val]) (by simp [ha]) (by simp [ndim, hb]),
+    Fin.foldl_add_eq_sum, vecMul, dotProduct]
+  refine Fintype.sum_equiv (finCongr (by simp [ndim, ha])) _ _ fun k => ?_
+  rw [toVec_apply, toMatrix_apply]
+  congr 1
+  exact getElem_congr (by simp [ndim, hb]; rfl) _
 
 /-- `matmul?` of a matrix and a vector is `Matrix.mulVec`. -/
 theorem matmul?_matrix_vector [NonUnitalNonAssocSemiring α] (a b : NDArray α) {p n : Nat}
@@ -353,21 +352,18 @@ transpose of the second. -/
 theorem inner?_matrix [AddCommMonoid α] [Mul α] (a b : NDArray α) {p n q : Nat}
     (ha : a.shape = [p, n]) (hb : b.shape = [q, n]) :
     a.inner? b = some (ofMatrix (a.toMatrix ha * (b.toMatrix hb)ᵀ)) := by
-  obtain ⟨sa, ba, hsa⟩ := a
-  obtain ⟨sb, bb, hsb⟩ := b
-  dsimp only at ha hb
-  subst ha hb
+  have ha0 : a.ndim ≠ 0 := by simp [ndim, ha]
+  have hb0 : b.ndim ≠ 0 := by simp [ndim, hb]
   obtain ⟨c, hc⟩ := Option.isSome_iff_exists.1
-    ((isSome_inner?_iff ⟨[p, n], ba, hsa⟩ ⟨[q, n], bb, hsb⟩).2 (Or.inr (Or.inr rfl)))
-  have hs : c.shape = [p, q] := shape_inner? hc (by simp [ndim]) (by simp [ndim])
+    ((isSome_inner?_iff a b).2 (Or.inr (Or.inr (by simp [ndim, ha, hb]))))
+  have hs : c.shape = [p, q] := by rw [shape_inner? hc ha0 hb0, ha, hb]; rfl
   rw [hc, Option.some_inj, eq_ofMatrix_iff hs]
   ext i l
   rw [toMatrix_apply, getElem_congr (show [i.val, l.val] = [i.val] ++ [l.val] from rfl),
-    getElem_inner? hc (by simp [ndim]) (by simp [ndim]) (i := [i.val]) (j := [l.val])
-      (show InBounds [i.val] [p] from ⟨i.isLt, trivial⟩)
-      (show InBounds [l.val] [q] from ⟨l.isLt, trivial⟩),
+    getElem_inner? hc ha0 hb0 (i := [i.val]) (j := [l.val]) (by simp [ha]) (by simp [hb]),
     Fin.foldl_add_eq_sum]
-  rfl
+  exact Fintype.sum_equiv (finCongr (by simp [ndim, ha])) _
+    (fun k => a.toMatrix ha i k * (b.toMatrix hb)ᵀ k l) fun _ => rfl
 
 /-! ### Square matrices -/
 
