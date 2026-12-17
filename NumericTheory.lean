@@ -8,6 +8,7 @@ module
 public import NumericTheory.Basic
 public import NumericTheory.Sum
 public import NumericTheory.Matmul
+public import NumericTheory.Algebra
 
 /-!
 # NumericTheory
