@@ -121,7 +121,6 @@ theorem inner?_eq_dot?_of_ndim_eq_one [Add α] [Mul α] [Zero α] (a : NDArray �
     simp only [ha, hb, one_ne_zero, or_self, ↓reduceIte]
     rw [tensordotAxes?_eq a b hx h1 rfl, tensordotAxes?_eq a b hx h0 rfl]
 
-
 /-- On two vectors, `dot?` is `matmul?`, for any entries. -/
 theorem dot?_eq_matmul?_vector [Add α] [Mul α] [Zero α] (a b : NDArray α) {n : Nat}
     (ha : a.shape = [n]) (hb : b.shape = [n]) : a.dot? b = a.matmul? b := by
@@ -442,6 +441,11 @@ theorem outer_vector [Mul α] (a b : NDArray α) {m n : Nat} (ha : a.shape = [m]
   rw [toMatrix_apply, getElem_outer, vecMulVec_apply, getElem_toArray_eq_toVec ha,
     getElem_toArray_eq_toVec hb]
 
+/-- The shape of `kron` of two matrices of shapes `[m, n]` and `[p, q]`: `[m * p, n * q]`. -/
+theorem shape_kron_matrix [Mul α] (a b : NDArray α) {m n p q : Nat} (ha : a.shape = [m, n])
+    (hb : b.shape = [p, q]) : (a.kron b).shape = [m * p, n * q] := by
+  simp [ha, hb, padLeft, ndim]
+
 open Kronecker in
 /-- `kron` of two matrices of shapes `[m, n]` and `[p, q]` is their Kronecker product, with the row
 `(i, k)` numbered `i * p + k` and the column `(j, l)` numbered `j * q + l` (`finProdFinEquiv`), as
@@ -454,17 +458,10 @@ theorem kron_matrix [Mul α] (a b : NDArray α) {m n p q : Nat} (ha : a.shape = 
   obtain ⟨sb, bb, hsb⟩ := b
   dsimp only at ha hb
   subst ha hb
-  have hs : (kron ⟨[m, n], ba, hsa⟩ ⟨[p, q], bb, hsb⟩).shape = [m * p, n * q] := by
-    simp [padLeft, ndim]
-  rw [eq_ofMatrix_iff hs]
+  rw [eq_ofMatrix_iff (shape_kron_matrix _ _ rfl rfl)]
   ext i j
   rw [toMatrix_apply, getElem_kron, reindex_apply, submatrix_apply, kroneckerMap_apply]
   congr 1
-
-/-- The shape of `kron` of two matrices of shapes `[m, n]` and `[p, q]`: `[m * p, n * q]`. -/
-theorem shape_kron_matrix [Mul α] (a b : NDArray α) {m n p q : Nat} (ha : a.shape = [m, n])
-    (hb : b.shape = [p, q]) : (a.kron b).shape = [m * p, n * q] := by
-  simp [ha, hb, padLeft, ndim]
 
 open Kronecker in
 /-- The matrix of `kron` of two matrices is their Kronecker product, reindexed by
@@ -482,13 +479,16 @@ theorem dot?_comm [AddCommMonoid α] [CommMagma α] (a b : NDArray α) {n : Nat}
     (ha : a.shape = [n]) (hb : b.shape = [n]) : a.dot? b = b.dot? a := by
   rw [dot?_vector a b ha hb, dot?_vector b a hb ha, dotProduct_comm]
 
-/-- Over a commutative semiring, the trace of `matmul a b` is the trace of `matmul b a`. -/
-theorem trace?_matmul_comm [CommSemiring α] (a b : NDArray α) {m n : Nat}
+/-- The trace of `matmul a b` is the trace of `matmul b a`, when the multiplication of the entries
+is commutative. -/
+theorem trace?_matmul_comm [AddCommMonoid α] [CommMagma α] (a b : NDArray α) {m n : Nat}
     (ha : a.shape = [m, n]) (hb : b.shape = [n, m]) :
     (a.matmul b).trace? = (b.matmul a).trace? := by
-  rw [matmul_eq_ofMatrix a b ha hb, matmul_eq_ofMatrix b a hb ha,
-    trace?_matrix _ (shape_ofMatrix _), trace?_matrix _ (shape_ofMatrix _), toMatrix_ofMatrix,
-    toMatrix_ofMatrix, trace_mul_comm]
+  -- `matmul_eq_ofMatrix` asks for a semiring; `dot?` gives the product without it.
+  have hab := (dot?_eq_matmul?_matrix a b ha hb).symm.trans (dot?_matrix a b ha hb)
+  have hba := (dot?_eq_matmul?_matrix b a hb ha).symm.trans (dot?_matrix b a hb ha)
+  rw [matmul_eq_of_matmul? hab, matmul_eq_of_matmul? hba, trace?_matrix _ (shape_ofMatrix _),
+    trace?_matrix _ (shape_ofMatrix _), toMatrix_ofMatrix, toMatrix_ofMatrix, trace_mul_comm]
 
 /-- The trace of the transpose of a square matrix is its trace. -/
 theorem trace?_transpose [AddCommMonoid α] (a : NDArray α) {n : Nat} (ha : a.shape = [n, n]) :
@@ -496,13 +496,12 @@ theorem trace?_transpose [AddCommMonoid α] (a : NDArray α) {n : Nat} (ha : a.s
   rw [trace?_matrix a ha, trace?_matrix _ (shape_transpose_matrix a ha), toMatrix_transpose,
     trace_transpose]
 
-open Kronecker in
 /-- The trace of the Kronecker product of two square matrices is the product of their traces. -/
-theorem trace?_kron [Semiring α] (a b : NDArray α) {m n : Nat} (ha : a.shape = [m, m])
-    (hb : b.shape = [n, n]) :
+theorem trace?_kron [NonUnitalNonAssocSemiring α] (a b : NDArray α) {m n : Nat}
+    (ha : a.shape = [m, m]) (hb : b.shape = [n, n]) :
     (a.kron b).trace? = some (scalar ((a.toMatrix ha).trace * (b.toMatrix hb).trace)) := by
-  rw [kron_matrix a b ha hb, trace?_matrix _ (shape_ofMatrix _), toMatrix_ofMatrix,
-    ← trace_kronecker]
+  rw [kron_matrix a b ha hb, trace?_matrix _ (shape_ofMatrix _), toMatrix_ofMatrix, trace, trace,
+    trace, Fintype.sum_mul_sum, ← Fintype.sum_prod_type']
   congr 2
   exact Fintype.sum_equiv finProdFinEquiv.symm _ _ fun _ => rfl
 
