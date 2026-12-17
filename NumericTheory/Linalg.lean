@@ -378,8 +378,9 @@ theorem diagLength_self_zero (n : Nat) : diagLength n n 0 = n := by
   simp [diagLength, diagStart_zero_eq]
 
 /-- `trace?` of a square matrix (offset `0`, axes `0` and `1`) is the 0-dimensional array of its
-trace. -/
-theorem trace?_matrix [AddCommMonoid α] (a : NDArray α) {n : Nat} (ha : a.shape = [n, n]) :
+trace, over a commutative monoid when NumPy's pairwise sum starts from `0`. -/
+theorem trace?_matrix [AddCommMonoid α] [PairwiseSumOps α]
+    (hstart : (PairwiseSumOps.start : α) = 0) (a : NDArray α) {n : Nat} (ha : a.shape = [n, n]) :
     a.trace? = some (scalar (a.toMatrix ha).trace) := by
   have h2 : a.ndim = 2 := by simp [ndim, ha]
   have h0 : normalizeAxis a.ndim 0 = some 0 := by simp [normalizeAxis, h2]
@@ -389,7 +390,8 @@ theorem trace?_matrix [AddCommMonoid α] (a : NDArray α) {n : Nat} (ha : a.shap
   have hs : t.shape = [] := by
     rw [shape_trace? ht h0 h1, ha]
     rfl
-  rw [ht, eq_scalar hs, getElem_trace?_matrix ht ha, Fin.foldl_add_eq_sum]
+  rw [ht, eq_scalar hs, getElem_trace?_matrix ht ha,
+    sumRuns_eq_foldl add_assoc add_comm zero_add hstart, ← List.sum_eq_foldl, List.sum_ofFn]
   congr 2
   refine Fintype.sum_equiv (finCongr (diagLength_self_zero n)) _ _ fun y => ?_
   exact getElem_congr (by simp [diagStart_zero_eq]) _
@@ -508,26 +510,31 @@ theorem dot?_comm [AddCommMonoid α] [CommMagma α] (a b : NDArray α) {n : Nat}
 
 /-- The trace of `matmul a b` is the trace of `matmul b a`, when the multiplication of the entries
 is commutative. -/
-theorem trace?_matmul_comm [AddCommMonoid α] [CommMagma α] (a b : NDArray α) {m n : Nat}
+theorem trace?_matmul_comm [AddCommMonoid α] [CommMagma α] [PairwiseSumOps α]
+    (hstart : (PairwiseSumOps.start : α) = 0) (a b : NDArray α) {m n : Nat}
     (ha : a.shape = [m, n]) (hb : b.shape = [n, m]) :
     (a.matmul b).trace? = (b.matmul a).trace? := by
   -- `matmul_eq_ofMatrix` asks for a semiring; `dot?` gives the product without it.
   have hab := (dot?_eq_matmul?_matrix a b ha hb).symm.trans (dot?_matrix a b ha hb)
   have hba := (dot?_eq_matmul?_matrix b a hb ha).symm.trans (dot?_matrix b a hb ha)
-  rw [matmul_eq_of_matmul? hab, matmul_eq_of_matmul? hba, trace?_matrix _ (shape_ofMatrix _),
-    trace?_matrix _ (shape_ofMatrix _), toMatrix_ofMatrix, toMatrix_ofMatrix, trace_mul_comm]
+  rw [matmul_eq_of_matmul? hab, matmul_eq_of_matmul? hba, trace?_matrix hstart _ (shape_ofMatrix _),
+    trace?_matrix hstart _ (shape_ofMatrix _), toMatrix_ofMatrix, toMatrix_ofMatrix, trace_mul_comm]
 
 /-- The trace of the transpose of a square matrix is its trace. -/
-theorem trace?_transpose [AddCommMonoid α] (a : NDArray α) {n : Nat} (ha : a.shape = [n, n]) :
+theorem trace?_transpose [AddCommMonoid α] [PairwiseSumOps α]
+    (hstart : (PairwiseSumOps.start : α) = 0) (a : NDArray α) {n : Nat} (ha : a.shape = [n, n]) :
     a.transpose.trace? = a.trace? := by
-  rw [trace?_matrix a ha, trace?_matrix _ (shape_transpose_matrix a ha), toMatrix_transpose,
+  rw [trace?_matrix hstart a ha, trace?_matrix hstart _ (shape_transpose_matrix a ha),
+    toMatrix_transpose,
     trace_transpose]
 
 /-- The trace of the Kronecker product of two square matrices is the product of their traces. -/
-theorem trace?_kron [NonUnitalNonAssocSemiring α] (a b : NDArray α) {m n : Nat}
+theorem trace?_kron [NonUnitalNonAssocSemiring α] [PairwiseSumOps α]
+    (hstart : (PairwiseSumOps.start : α) = 0) (a b : NDArray α) {m n : Nat}
     (ha : a.shape = [m, m]) (hb : b.shape = [n, n]) :
     (a.kron b).trace? = some (scalar ((a.toMatrix ha).trace * (b.toMatrix hb).trace)) := by
-  rw [kron_matrix a b ha hb, trace?_matrix _ (shape_ofMatrix _), toMatrix_ofMatrix, trace, trace,
+  rw [kron_matrix a b ha hb, trace?_matrix hstart _ (shape_ofMatrix _), toMatrix_ofMatrix, trace,
+    trace,
     trace, Fintype.sum_mul_sum, ← Fintype.sum_prod_type']
   congr 2
   exact Fintype.sum_equiv finProdFinEquiv.symm _ _ fun _ => rfl

@@ -72,9 +72,17 @@ theorem foldl_mul_eq_prod [CommMonoid α] (a : NDArray α) :
   rw [foldl_eq, ← Array.foldl_toList, ← List.prod_eq_foldl, ← toList, prod_toList_eq]
   exact (Fintype.prod_equiv (positionEquiv a) _ _ fun i => (toFun_eq_toArray a i)).symm
 
-/-- The sum of all entries. -/
-theorem sum_eq [AddCommMonoid α] (a : NDArray α) : a.sum = scalar (∑ i, a.toFun i) := by
-  rw [sum_eq_reduceAxes, reduceAxes_none, foldl_add_eq_sum]
+/-- Over a commutative monoid, when NumPy's pairwise sum starts from `0`, `sum` folds `+` from `0`
+over each fiber: the order of NumPy's pairwise summation does not matter. -/
+theorem sum_eq_reduceAxes_add [AddCommMonoid α] [PairwiseSumOps α]
+    (hstart : (PairwiseSumOps.start : α) = 0) (a : NDArray α) (axis : Option (List Int))
+    (keepdims : Bool) : a.sum axis keepdims = a.reduceAxes (·.foldl (· + ·) 0) axis keepdims :=
+  sum_eq_reduceAxes_foldl add_assoc add_comm zero_add hstart a axis keepdims
+
+/-- The sum of all entries, when NumPy's pairwise sum starts from `0` (`PairwiseSumOps.ofZero`). -/
+theorem sum_eq [AddCommMonoid α] [PairwiseSumOps α] (hstart : (PairwiseSumOps.start : α) = 0)
+    (a : NDArray α) : a.sum = scalar (∑ i, a.toFun i) := by
+  rw [sum_eq_reduceAxes_add hstart, reduceAxes_none, foldl_add_eq_sum]
 
 /-- The product of all entries. -/
 theorem prod_eq [CommMonoid α] (a : NDArray α) : a.prod = scalar (∏ i, a.toFun i) := by
@@ -100,17 +108,20 @@ theorem getElem_reduce_foldl_add [AddCommMonoid α] (a : NDArray α) (m : List B
   rw [getElem_fiber]
 
 /-- The entries of `a.sum axis keepdims` are the sums (`Finset.sum`) of the entries of the fibers,
-over a commutative monoid: the order of the left fold of `getElem_sum` does not matter. -/
-theorem getElem_sum_eq_sum [AddCommMonoid α] (a : NDArray α) {axis : Option (List Int)}
+over a commutative monoid when NumPy's pairwise sum starts from `0`: the order of the summation
+does not matter. -/
+theorem getElem_sum_eq_sum [AddCommMonoid α] [PairwiseSumOps α]
+    (hstart : (PairwiseSumOps.start : α) = 0) (a : NDArray α) {axis : Option (List Int)}
     {m : List Bool} (h : axisMask a.ndim axis = some m) (keepdims : Bool) (j : List Nat)
     (hj : InBounds j (a.sum axis keepdims).shape) :
     (a.sum axis keepdims)[j] =
       ∑ k : Index (reducedShape m a.shape),
         a[interleave m (reduceKept m keepdims j) k.val]'(inBounds_interleave (length_axisMask h)
           (inBounds_reduceKept (by
-            rwa [sum_eq_reduceAxes, reduceAxes_eq _ a h, shape_reduce] at hj))
+            rwa [sum_eq_reduceAxes_add hstart, reduceAxes_eq _ a h, shape_reduce] at hj))
           k.property) := by
-  rw [getElem_of_eq (by rw [sum_eq_reduceAxes, reduceAxes_eq _ a h]), getElem_reduce_foldl_add]
+  rw [getElem_of_eq (by rw [sum_eq_reduceAxes_add hstart, reduceAxes_eq _ a h]),
+    getElem_reduce_foldl_add]
 
 /-- A product over the valid multi-indices of the shape of `x`, reindexed by a shape equal to
 it. -/
