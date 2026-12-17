@@ -95,6 +95,12 @@ theorem eq_ofVec_iff {c : NDArray α} {n : Nat} (hc : c.shape = [n]) {v : Fin n 
   · rintro rfl
     exact (ofVec_toVec c hc).symm
 
+/-- The entry at position `k` of a vector is its entry `k`. -/
+theorem getElem_toArray_eq_toVec {a : NDArray α} {n : Nat} (ha : a.shape = [n]) (k : Nat)
+    (hk : k < a.toArray.size) : a.toArray[k] = a.toVec ha ⟨k, by simpa [ha] using hk⟩ := by
+  rw [getElem_toArray, toVec_apply]
+  exact getElem_congr (by rw [ha, unflattenIndex_singleton]) _
+
 /-- An array of shape `[m, n]` is `ofMatrix M` exactly when its matrix is `M`. -/
 theorem eq_ofMatrix_iff {c : NDArray α} {m n : Nat} (hc : c.shape = [m, n])
     {M : Matrix (Fin m) (Fin n) α} : c = ofMatrix M ↔ c.toMatrix hc = M := by
@@ -222,16 +228,20 @@ first with the second, as the array API's `vecdot`. -/
 theorem vecdot?_vector [AddCommMonoid α] [Mul α] [Conjugate α] (a b : NDArray α) {n : Nat}
     (ha : a.shape = [n]) (hb : b.shape = [n]) :
     a.vecdot? b = some (scalar ((Conjugate.conj ∘ a.toVec ha) ⬝ᵥ b.toVec hb)) := by
-  obtain ⟨sa, ba, hsa⟩ := a
-  obtain ⟨sb, bb, hsb⟩ := b
-  dsimp only at ha hb
-  subst ha hb
-  have hk : normalizeAxis 1 (-1) = some 0 := by decide
+  have hka : normalizeAxis a.ndim (-1) = some 0 := by rw [ndim, ha, List.length_singleton]; decide
+  have hkb : normalizeAxis b.ndim (-1) = some 0 := by rw [ndim, hb, List.length_singleton]; decide
+  have hr : broadcastShapes (a.shape.eraseIdx 0) (b.shape.eraseIdx 0) = some [] := by
+    simp [ha, hb]
   obtain ⟨c, hc⟩ := Option.isSome_iff_exists.1
-    ((isSome_vecdot?_iff ⟨[n], ba, hsa⟩ ⟨[n], bb, hsb⟩ (-1)).2 ⟨0, 0, hk, hk, rfl, rfl⟩)
-  have hs := shape_vecdot? hc hk hk (r := []) rfl
-  rw [hc, eq_scalar hs, getElem_vecdot? hc hk hk rfl, Fin.foldl_add_eq_sum]
-  rfl
+    ((isSome_vecdot?_iff a b (-1)).2 ⟨0, 0, hka, hkb, by simp [ha, hb], by rw [hr]; rfl⟩)
+  have hs := shape_vecdot? hc hka hkb hr
+  rw [hc, eq_scalar hs, getElem_vecdot? hc hka hkb hr, Fin.foldl_add_eq_sum]
+  congr 2
+  refine Fintype.sum_equiv (finCongr (by simp [ha])) _ _ fun k => ?_
+  rw [Function.comp_apply, toVec_apply, toVec_apply]
+  congr 2
+  · exact getElem_congr (by simp [ha, broadcastIndex, broadcastIndexAux]) _
+  · simp [hb, broadcastIndex, broadcastIndexAux]
 
 /-- On a real type, `vecdot?` of two vectors is the 0-dimensional array of their dot product. -/
 theorem vecdot?_vector_of_isReal [AddCommMonoid α] [Mul α] [Conjugate α] (a b : NDArray α)
@@ -258,20 +268,12 @@ first with the second, as NumPy's `vdot`. -/
 theorem vdot?_vector [AddCommMonoid α] [Mul α] [Conjugate α] (a b : NDArray α) {n : Nat}
     (ha : a.shape = [n]) (hb : b.shape = [n]) :
     a.vdot? b = some (scalar ((Conjugate.conj ∘ a.toVec ha) ⬝ᵥ b.toVec hb)) := by
-  obtain ⟨sa, ba, hsa⟩ := a
-  obtain ⟨sb, bb, hsb⟩ := b
-  dsimp only at ha hb
-  subst ha hb
-  obtain ⟨c, hc⟩ := Option.isSome_iff_exists.1
-    ((isSome_vdot?_iff ⟨[n], ba, hsa⟩ ⟨[n], bb, hsb⟩).2 rfl)
+  obtain ⟨c, hc⟩ := Option.isSome_iff_exists.1 ((isSome_vdot?_iff a b).2 (by simp [ha, hb]))
   rw [hc, eq_scalar (shape_vdot? hc), getElem_vdot? hc, Fin.foldl_add_eq_sum]
   congr 2
-  refine Fintype.sum_equiv (finCongr (by simp)) _ _ fun k => ?_
-  simp only [Function.comp_apply, toVec_apply, getElem_toArray]
-  congr 1
-  · congr 1
-    exact getElem_congr (unflattenIndex_singleton _ _) _
-  · exact getElem_congr (unflattenIndex_singleton _ _) _
+  refine Fintype.sum_equiv (finCongr (by simp [ha])) _ _ fun k => ?_
+  rw [getElem_toArray_eq_toVec ha, getElem_toArray_eq_toVec hb]
+  rfl
 
 /-- On a real type, `vdot?` of two vectors is the 0-dimensional array of their dot product. -/
 theorem vdot?_vector_of_isReal [AddCommMonoid α] [Mul α] [Conjugate α] (a b : NDArray α)
@@ -449,12 +451,6 @@ theorem eye_eq_ofMatrix [Zero α] [One α] (n : Nat) :
 
 /-! ### Outer and Kronecker products -/
 
-/-- The entry at position `k` of a vector is its entry `k`. -/
-theorem getElem_toArray_eq_toVec {a : NDArray α} {n : Nat} (ha : a.shape = [n]) (k : Nat)
-    (hk : k < a.toArray.size) : a.toArray[k] = a.toVec ha ⟨k, by simpa [ha] using hk⟩ := by
-  rw [getElem_toArray, toVec_apply]
-  exact getElem_congr (by rw [ha, unflattenIndex_singleton]) _
-
 /-- `outer` of two arrays is `Matrix.vecMulVec` of the flattened arrays: as NumPy's `outer`, it
 flattens its arguments. -/
 theorem outer_eq_ofMatrix_ravel [Mul α] (a b : NDArray α) :
@@ -487,14 +483,12 @@ theorem kron_matrix [Mul α] (a b : NDArray α) {m n p q : Nat} (ha : a.shape = 
     (hb : b.shape = [p, q]) :
     a.kron b = ofMatrix
       (reindex finProdFinEquiv finProdFinEquiv (a.toMatrix ha ⊗ₖ b.toMatrix hb)) := by
-  obtain ⟨sa, ba, hsa⟩ := a
-  obtain ⟨sb, bb, hsb⟩ := b
-  dsimp only at ha hb
-  subst ha hb
-  rw [eq_ofMatrix_iff (shape_kron_matrix _ _ rfl rfl)]
+  rw [eq_ofMatrix_iff (shape_kron_matrix a b ha hb)]
   ext i j
   rw [toMatrix_apply, getElem_kron, reindex_apply, submatrix_apply, kroneckerMap_apply]
   congr 1
+  · exact getElem_congr (by simp [ha, hb, ndim, padLeft]) _
+  · exact getElem_congr (by simp [ha, hb, ndim, padLeft]) _
 
 open Kronecker in
 /-- The matrix of `kron` of two matrices is their Kronecker product, reindexed by
