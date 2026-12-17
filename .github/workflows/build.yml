@@ -21,6 +21,27 @@ jobs:
       - name: Checkout project
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # Outside `NumericTheory/Basic.lean`, an `NDArray` is built and read through its API only
+      # (Numeric's AGENTS.md, "Encapsulated representation"). Fails on the fields `buf` and
+      # `size_buf`, on the constructor `NDArray.mk`, and on destructuring an array into three
+      # components, `obtain ⟨s, b, h⟩ := a` or `rcases a with ⟨s, b, h⟩`, where `a` is a single
+      # identifier not starting with `h`: hypotheses (`obtain ⟨x, y, hxy⟩ := h`) and lemma
+      # applications are not flagged.
+      - name: Check that arrays are used through their API
+        env:
+          LC_ALL: C.UTF-8
+        run: |
+          files=$(git ls-files -- 'NumericTheory.lean' 'NumericTheory/*.lean' \
+            ':!NumericTheory/Basic.lean')
+          fields='\.buf\b|\bsize_buf\b|\bNDArray\.mk\b'
+          parts='⟨[^⟩,]*, [^⟩,]*, [^⟩,]*⟩'
+          name="[a-gi-z_][[:alnum:]_']*"
+          destructure="obtain $parts := $name[[:space:]]*$|rcases $name with $parts"
+          if grep -nHE "$fields|$destructure" $files; then
+            echo "::error::Build and read arrays through the API of NDArray, not its fields."
+            exit 1
+          fi
+
       - name: Build project
         uses: leanprover/lean-action@fe408643ea7367d8c0404a8be3975bb145f5fb64 # v1.7.0
         with:
