@@ -97,9 +97,10 @@ theorem getElem_reduce_foldl_add [AddCommMonoid α] (a : NDArray α) (m : List B
   funext k
   rw [getElem_fiber]
 
-/-- The entries of `a.sum axis keepdims` are the sums of the entries of the fibers. -/
-theorem getElem_sum [AddCommMonoid α] (a : NDArray α) {axis : Option (List Int)} {m : List Bool}
-    (h : axisMask a.ndim axis = some m) (keepdims : Bool) (j : List Nat)
+/-- The entries of `a.sum axis keepdims` are the sums (`Finset.sum`) of the entries of the fibers,
+over a commutative monoid: the order of the left fold of `getElem_sum` does not matter. -/
+theorem getElem_sum_eq_sum [AddCommMonoid α] (a : NDArray α) {axis : Option (List Int)}
+    {m : List Bool} (h : axisMask a.ndim axis = some m) (keepdims : Bool) (j : List Nat)
     (hj : InBounds j (a.sum axis keepdims).shape) :
     (a.sum axis keepdims)[j] =
       ∑ k : Index (reducedShape m a.shape),
