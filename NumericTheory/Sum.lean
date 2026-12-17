@@ -82,11 +82,8 @@ theorem prod_eq [CommMonoid α] (a : NDArray α) : a.prod = scalar (∏ i, a.toF
 
 /-- A sum over the valid multi-indices of the shape of `x`, reindexed by a shape equal to it. -/
 theorem sum_toFun_eq [AddCommMonoid α] (x : NDArray α) {s : Shape} (hs : x.shape = s) :
-    ∑ i, x.toFun i = ∑ i : Index s, x[i.val]'(hs ▸ i.property) := by
-  obtain ⟨xs, xb, hx⟩ := x
-  simp only at hs
-  subst hs
-  rfl
+    ∑ i, x.toFun i = ∑ i : Index s, x[i.val]'(hs ▸ i.property) :=
+  Fintype.sum_equiv (Equiv.subtypeEquivRight fun _ => by rw [hs]) _ _ fun _ => rfl
 
 /-- The entry of a sum along some axes is the sum of the entries of its fiber: the entries of `a`
 whose kept coordinates are those of `j`. -/
@@ -118,11 +115,8 @@ theorem getElem_sum_eq_sum [AddCommMonoid α] (a : NDArray α) {axis : Option (L
 /-- A product over the valid multi-indices of the shape of `x`, reindexed by a shape equal to
 it. -/
 theorem prod_toFun_eq [CommMonoid α] (x : NDArray α) {s : Shape} (hs : x.shape = s) :
-    ∏ i, x.toFun i = ∏ i : Index s, x[i.val]'(hs ▸ i.property) := by
-  obtain ⟨xs, xb, hx⟩ := x
-  simp only at hs
-  subst hs
-  rfl
+    ∏ i, x.toFun i = ∏ i : Index s, x[i.val]'(hs ▸ i.property) :=
+  Fintype.prod_equiv (Equiv.subtypeEquivRight fun _ => by rw [hs]) _ _ fun _ => rfl
 
 /-- The entry of a product along some axes is the product of the entries of its fiber: the entries
 of `a` whose kept coordinates are those of `j`. -/
