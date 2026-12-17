@@ -29,9 +29,11 @@ products in the same order.
   `matmul?` on vectors and matrices, for any entries.
 * `Numeric.NDArray.dot?_vector`, `Numeric.NDArray.inner?_vector`, `Numeric.NDArray.matmul?_vector`,
   `Numeric.NDArray.vecdot?_vector`, `Numeric.NDArray.vdot?_vector`: the dot products of two vectors
-  are `dotProduct`. None of them conjugates: Numeric's `vdot?` and `vecdot?` are NumPy's `vdot`
-  and the array API's `vecdot` for real entries.
-* `Numeric.NDArray.vdot?_eq_dotProduct_ravel`: `vdot?` is the dot product of the flattened arrays.
+  are `dotProduct`; `vdot?` and `vecdot?` conjugate the first vector (`Conjugate.conj`), as NumPy's
+  `vdot` and the array API's `vecdot`: on real types (`vdot?_vector_of_isReal`) this does nothing,
+  and when the conjugation is `star`, `vdot?` is `star u ⬝ᵥ v` (`vdot?_vector_star`).
+* `Numeric.NDArray.vdot?_eq_dotProduct_ravel`: `vdot?` is the dot product of the flattened arrays,
+  the first conjugated.
 * `Numeric.NDArray.matmul?_matrix_vector`, `Numeric.NDArray.dot?_matrix_vector`: `Matrix.mulVec`;
   `Numeric.NDArray.matmul?_vector_matrix`, `Numeric.NDArray.dot?_vector_matrix`: `Matrix.vecMul`.
 * `Numeric.NDArray.dot?_matrix`, `Numeric.NDArray.inner?_matrix`: `A * B` and `A * Bᵀ`.
@@ -208,10 +210,17 @@ theorem matmul?_vector [AddCommMonoid α] [Mul α] (a b : NDArray α) {n : Nat}
     a.matmul? b = some (scalar (a.toVec ha ⬝ᵥ b.toVec hb)) := by
   rw [← dot?_eq_matmul?_vector a b ha hb, dot?_vector a b ha hb]
 
-/-- `vecdot?` of two vectors is the 0-dimensional array of their dot product. It is the array API's
-`vecdot` for real entries: it does not conjugate the entries of `a`. -/
-theorem vecdot?_vector [AddCommMonoid α] [Mul α] (a b : NDArray α) {n : Nat} (ha : a.shape = [n])
-    (hb : b.shape = [n]) : a.vecdot? b = some (scalar (a.toVec ha ⬝ᵥ b.toVec hb)) := by
+omit [Storage α] in
+/-- On a real type, conjugating the values of a function does nothing. -/
+theorem conj_comp_of_isReal [Conjugate α] {β : Type*} (h : Conjugate.isReal α = true)
+    (f : β → α) : Conjugate.conj ∘ f = f :=
+  funext fun x => Conjugate.conj_of_isReal h (f x)
+
+/-- `vecdot?` of two vectors is the 0-dimensional array of the dot product of the conjugate of the
+first with the second, as the array API's `vecdot`. -/
+theorem vecdot?_vector [AddCommMonoid α] [Mul α] [Conjugate α] (a b : NDArray α) {n : Nat}
+    (ha : a.shape = [n]) (hb : b.shape = [n]) :
+    a.vecdot? b = some (scalar ((Conjugate.conj ∘ a.toVec ha) ⬝ᵥ b.toVec hb)) := by
   obtain ⟨sa, ba, hsa⟩ := a
   obtain ⟨sb, bb, hsb⟩ := b
   dsimp only at ha hb
@@ -223,23 +232,31 @@ theorem vecdot?_vector [AddCommMonoid α] [Mul α] (a b : NDArray α) {n : Nat} 
   rw [hc, eq_scalar hs, getElem_vecdot? hc hk hk rfl, Fin.foldl_add_eq_sum]
   rfl
 
+/-- On a real type, `vecdot?` of two vectors is the 0-dimensional array of their dot product. -/
+theorem vecdot?_vector_of_isReal [AddCommMonoid α] [Mul α] [Conjugate α] (a b : NDArray α)
+    {n : Nat} (ha : a.shape = [n]) (hb : b.shape = [n]) (h : Conjugate.isReal α = true) :
+    a.vecdot? b = some (scalar (a.toVec ha ⬝ᵥ b.toVec hb)) := by
+  rw [vecdot?_vector a b ha hb, conj_comp_of_isReal h]
+
 /-- `vdot?` of two arrays with the same number of entries is the 0-dimensional array of the dot
-product of the flattened arrays: the sum of the products of their entries in row-major order. -/
-theorem vdot?_eq_dotProduct_ravel [AddCommMonoid α] [Mul α] (a b : NDArray α)
+product of the conjugate of the first flattened array with the second: the sum of the products of
+their entries in row-major order, the entries of `a` conjugated, as NumPy's `vdot`. -/
+theorem vdot?_eq_dotProduct_ravel [AddCommMonoid α] [Mul α] [Conjugate α] (a b : NDArray α)
     (h : a.shape.size = b.shape.size) :
-    a.vdot? b = some (scalar (a.ravel.toVec (shape_ravel a) ⬝ᵥ
+    a.vdot? b = some (scalar ((Conjugate.conj ∘ a.ravel.toVec (shape_ravel a)) ⬝ᵥ
       b.ravel.toVec (by rw [shape_ravel, h]))) := by
   obtain ⟨c, hc⟩ := Option.isSome_iff_exists.1 ((isSome_vdot?_iff a b).2 h)
   rw [hc, eq_scalar (shape_vdot? hc), getElem_vdot? hc, Fin.foldl_add_eq_sum]
   congr 2
   refine Finset.sum_congr rfl fun k _ => ?_
-  simp only [toVec_apply, getElem_ravel, getElem_toArray]
+  simp only [Function.comp_apply, toVec_apply, getElem_ravel, getElem_toArray]
   rfl
 
-/-- `vdot?` of two vectors is the 0-dimensional array of their dot product. It is NumPy's `vdot` for
-real entries: it does not conjugate the entries of `a`. -/
-theorem vdot?_vector [AddCommMonoid α] [Mul α] (a b : NDArray α) {n : Nat} (ha : a.shape = [n])
-    (hb : b.shape = [n]) : a.vdot? b = some (scalar (a.toVec ha ⬝ᵥ b.toVec hb)) := by
+/-- `vdot?` of two vectors is the 0-dimensional array of the dot product of the conjugate of the
+first with the second, as NumPy's `vdot`. -/
+theorem vdot?_vector [AddCommMonoid α] [Mul α] [Conjugate α] (a b : NDArray α) {n : Nat}
+    (ha : a.shape = [n]) (hb : b.shape = [n]) :
+    a.vdot? b = some (scalar ((Conjugate.conj ∘ a.toVec ha) ⬝ᵥ b.toVec hb)) := by
   obtain ⟨sa, ba, hsa⟩ := a
   obtain ⟨sb, bb, hsb⟩ := b
   dsimp only at ha hb
@@ -249,8 +266,28 @@ theorem vdot?_vector [AddCommMonoid α] [Mul α] (a b : NDArray α) {n : Nat} (h
   rw [hc, eq_scalar (shape_vdot? hc), getElem_vdot? hc, Fin.foldl_add_eq_sum]
   congr 2
   refine Fintype.sum_equiv (finCongr (by simp)) _ _ fun k => ?_
-  simp only [toVec_apply, getElem_toArray]
-  congr 1 <;> exact getElem_congr (unflattenIndex_singleton _ _) _
+  simp only [Function.comp_apply, toVec_apply, getElem_toArray]
+  congr 1
+  · congr 1
+    exact getElem_congr (unflattenIndex_singleton _ _) _
+  · exact getElem_congr (unflattenIndex_singleton _ _) _
+
+/-- On a real type, `vdot?` of two vectors is the 0-dimensional array of their dot product. -/
+theorem vdot?_vector_of_isReal [AddCommMonoid α] [Mul α] [Conjugate α] (a b : NDArray α)
+    {n : Nat} (ha : a.shape = [n]) (hb : b.shape = [n]) (h : Conjugate.isReal α = true) :
+    a.vdot? b = some (scalar (a.toVec ha ⬝ᵥ b.toVec hb)) := by
+  rw [vdot?_vector a b ha hb, conj_comp_of_isReal h]
+
+/-- When Numeric's conjugation is Mathlib's `star`, `vdot?` of two vectors is the 0-dimensional
+array of `star u ⬝ᵥ v`. -/
+theorem vdot?_vector_star [AddCommMonoid α] [Mul α] [Conjugate α] [Star α] (a b : NDArray α)
+    {n : Nat} (ha : a.shape = [n]) (hb : b.shape = [n])
+    (hs : ∀ x : α, Conjugate.conj x = star x) :
+    a.vdot? b = some (scalar (star (a.toVec ha) ⬝ᵥ b.toVec hb)) := by
+  rw [vdot?_vector a b ha hb]
+  congr 3
+  funext i
+  exact hs _
 
 /-! ### Products of matrices and vectors -/
 

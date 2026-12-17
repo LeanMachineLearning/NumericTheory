@@ -16,7 +16,8 @@ This library depends on Mathlib and on Numeric. Numeric itself stays Mathlib-fre
   cumulative sums and products as partial sums and products.
 * `Matmul`: `matmul` as `Matrix.mul`; the entries of stacked products and of `tensordot` as finite
   sums.
-* `Linalg`: `dot`, `inner`, `vdot`, `vecdot` as `dotProduct`; products of matrices and vectors as
+* `Linalg`: `dot`, `inner`, `vdot`, `vecdot` as `dotProduct` (`vdot` and `vecdot` conjugate their
+  first argument, as NumPy); products of matrices and vectors as
   `mulVec` and `vecMul`; `trace`, `diagonal`, `diag`, `identity`, `eye`, `outer` and `kron` as
   `Matrix.trace`, `Matrix.diag`, `Matrix.diagonal`, `1`, `vecMulVec` and the Kronecker product.
   Mathlib's results then apply, e.g. `trace?_matmul_comm` and `trace?_kron`.
