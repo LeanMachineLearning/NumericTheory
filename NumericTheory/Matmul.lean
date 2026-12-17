@@ -43,7 +43,7 @@ universe u
 variable {α : Type u} [Storage α]
 
 /-- The entries of a product of stacks of matrices are sums of products. -/
-theorem getElem_matmulCore_eq_sum [Semiring α] (a b : NDArray α) (A B batch : Shape)
+theorem getElem_matmulCore_eq_sum [AddCommMonoid α] [Mul α] (a b : NDArray α) (A B batch : Shape)
     (p n q : Nat) (ha : a.shape = A ++ [p, n]) (hb : b.shape = B ++ [n, q])
     (hbatch : broadcastShapes A B = some batch) (J : List Nat)
     (hJ : InBounds J (matmulCore a b A B batch p n q ha hb hbatch).shape) :
@@ -60,8 +60,8 @@ theorem shape_matmulCore_matrix [Add α] [Mul α] [Zero α] (a b : NDArray α) {
   rw [shape_matmulCore, List.nil_append]
 
 /-- The product of two matrices is `Matrix.mul`. -/
-theorem toMatrix_matmulCore [Semiring α] (a b : NDArray α) {p n q : Nat} (ha : a.shape = [p, n])
-    (hb : b.shape = [n, q]) :
+theorem toMatrix_matmulCore [AddCommMonoid α] [Mul α] (a b : NDArray α) {p n q : Nat}
+    (ha : a.shape = [p, n]) (hb : b.shape = [n, q]) :
     (matmulCore a b [] [] [] p n q ha hb (broadcastShapes_self [])).toMatrix
         (shape_matmulCore_matrix a b ha hb) =
       a.toMatrix ha * b.toMatrix hb := by
@@ -71,23 +71,25 @@ theorem toMatrix_matmulCore [Semiring α] (a b : NDArray α) {p n q : Nat} (ha :
 
 /-- `matmul?` of two arrays of shapes `[p, n]` and `[n, q]` is the array of the product of their
 matrices. -/
-theorem matmul?_eq_ofMatrix [Semiring α] (a b : NDArray α) {p n q : Nat} (ha : a.shape = [p, n])
+theorem matmul?_eq_ofMatrix [AddCommMonoid α] [Mul α] (a b : NDArray α) {p n q : Nat}
+    (ha : a.shape = [p, n])
     (hb : b.shape = [n, q]) : a.matmul? b = some (ofMatrix (a.toMatrix ha * b.toMatrix hb)) := by
   rw [matmul?_matrix ha hb, ← toMatrix_matmulCore, ofMatrix_toMatrix]
 
 /-- `matmul` of two arrays of shapes `[p, n]` and `[n, q]` is the array of the product of their
 matrices. -/
-theorem matmul_eq_ofMatrix [Semiring α] (a b : NDArray α) {p n q : Nat} (ha : a.shape = [p, n])
+theorem matmul_eq_ofMatrix [AddCommMonoid α] [Mul α] (a b : NDArray α) {p n q : Nat}
+    (ha : a.shape = [p, n])
     (hb : b.shape = [n, q]) : a.matmul b = ofMatrix (a.toMatrix ha * b.toMatrix hb) := by
   exact matmul_eq_of_matmul? (matmul?_eq_ofMatrix a b ha hb)
 
-theorem shape_matmul_matrix [Semiring α] (a b : NDArray α) {p n q : Nat} (ha : a.shape = [p, n])
-    (hb : b.shape = [n, q]) : (a.matmul b).shape = [p, q] := by
+theorem shape_matmul_matrix [AddCommMonoid α] [Mul α] (a b : NDArray α) {p n q : Nat}
+    (ha : a.shape = [p, n]) (hb : b.shape = [n, q]) : (a.matmul b).shape = [p, q] := by
   rw [matmul_eq_ofMatrix a b ha hb, shape_ofMatrix]
 
 /-- The matrix of `matmul` of two matrices is `Matrix.mul`. -/
-theorem toMatrix_matmul [Semiring α] (a b : NDArray α) {p n q : Nat} (ha : a.shape = [p, n])
-    (hb : b.shape = [n, q]) :
+theorem toMatrix_matmul [AddCommMonoid α] [Mul α] (a b : NDArray α) {p n q : Nat}
+    (ha : a.shape = [p, n]) (hb : b.shape = [n, q]) :
     (a.matmul b).toMatrix (shape_matmul_matrix a b ha hb) = a.toMatrix ha * b.toMatrix hb := by
   have h := matmul_eq_ofMatrix a b ha hb
   ext i l
@@ -95,7 +97,7 @@ theorem toMatrix_matmul [Semiring α] (a b : NDArray α) {p n q : Nat} (ha : a.s
 
 /-- The entries of `tensordot` are sums over the contracted multi-indices `k` of
 `a[i ++ k] * b[k ++ j]`. -/
-theorem getElem_tensordotCore_eq_sum [Semiring α] (a b : NDArray α) (n : Nat)
+theorem getElem_tensordotCore_eq_sum [AddCommMonoid α] [Mul α] (a b : NDArray α) (n : Nat)
     (h : a.shape.drop (a.ndim - n) = b.shape.take n) {i j : List Nat}
     (hi : InBounds i (tdFree1 a n)) (hj : InBounds j (tdFree2 b n))
     (hij : InBounds (i ++ j) (tensordotCore a b n h).shape) :
