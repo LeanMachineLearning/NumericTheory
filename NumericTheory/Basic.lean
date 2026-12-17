@@ -18,6 +18,11 @@ through the row-major order (`indexEquiv`). An array of shape `s` is a function 
 (`NDArray.toVec`), and a 2-dimensional array of shape `[m, n]` is an `m × n` matrix
 (`NDArray.matrixEquiv`). These identifications transfer Mathlib's results to Numeric's arrays.
 
+The other files of NumericTheory use arrays through their API only (`shape`, `a[i]`, `toArray`,
+`ofFn`, `NDArray.ext` and the operations), which CI checks. This file is the only one that may use
+the representation of `NDArray` (its fields and its constructor); a lemma proved that way belongs
+in Numeric.
+
 ## Main definitions
 
 * `Numeric.Index s`: the valid multi-indices of the shape `s`, a `Fintype`.

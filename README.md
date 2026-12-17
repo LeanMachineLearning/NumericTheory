@@ -7,6 +7,11 @@ arrays as `Matrix`, reductions as `Finset.sum`, `matmul` as `Matrix.mul`.
 
 This library depends on Mathlib and on Numeric. Numeric itself stays Mathlib-free.
 
+As Hex's standards ask (see Numeric's `AGENTS.md`), NumericTheory builds and reads arrays through
+their API only (`shape`, `a[i]`, `toArray`, `ofFn`, `NDArray.ext` and the operations), never through
+the fields or the constructor of `NDArray`, so that Numeric can change its storage: CI checks every
+file but `NumericTheory/Basic.lean`.
+
 ## Contents
 
 * `Basic`: the valid multi-indices `Index s` of a shape; arrays as functions on them
